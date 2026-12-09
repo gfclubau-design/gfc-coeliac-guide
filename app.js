@@ -502,8 +502,17 @@ function openVenue(idx){
     '<div style="padding:0 16px">' +
     '<div class="badgehero"><span class="tier ' + t.cls + '">' + t.label + '</span>' +
     '<div class="tiersub">' + t.sub + '</div></div>' +
-    /* Tee rule (16 Nov): closure status visible before the Directions tap */
-    (v[4] && v[4].indexOf('[Google:') !== -1 ? '<div class="closedchip">&#9888;&#65039; Temporarily closed (Google) - check before you drive</div>' : '') +
+    /* Tee rule (16 Nov): closure status visible before the Directions tap.
+       Tee rule (9 Dec): Google marks 69 venues temp-closed and 34 permanently
+       closed - say so before anyone drives out (businessStatus from the sweep,
+       or the older [Google: marker in the community notes). */
+    (function(){ var E = ENR[String(idx)];
+      var perm = E && E.st === 'CLOSED_PERMANENTLY';
+      var temp = (E && E.st === 'CLOSED_TEMPORARILY') || (v[4] && v[4].indexOf('[Google:') !== -1);
+      if (perm) return '<div class="closedchip">&#9940; Permanently closed (Google) - check the Google listing before going</div>';
+      if (temp) return '<div class="closedchip">&#9888;&#65039; Temporarily closed (Google) - check before you drive</div>';
+      return '';
+    })() +
     /* Places sweep data (address / phone / hours / rating / verified stamp) */
     (function(){ var E = ENR[String(idx)]; if (!E) return '';
       var h = '<div class="infobox">';
@@ -532,9 +541,11 @@ function openVenue(idx){
       return '<div class="dietnote"><b>' + d + '</b> &mdash; &quot;' + esc(f.q) + '&quot; <small>(' + src + ')</small></div>';
     })() +
     '<div class="actrow">' +
-    /* Tee rule (9 Dec): Directions destination = the street address when the
-       sweep has one (labelled destination in Google Maps), coords as fallback */
-      '<a class="btn dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=' + (ENR[String(idx)] && ENR[String(idx)].ad ? encodeURIComponent(ENR[String(idx)].ad) : v[2] + ',' + v[3]) + '" target="_blank" rel="noopener">&#129686; Directions</a>' +
+    /* Tee rule (9 Dec): Directions opens the same Google listing as the reviews
+       button - the listing shows open/closed + hours BEFORE you drive, and has
+       its own Directions button. Address/coords link only for venues without
+       a swept listing. */
+      '<a class="btn dirbtn" href="' + (ENR[String(idx)] && ENR[String(idx)].uri ? ENR[String(idx)].uri : 'https://www.google.com/maps/dir/?api=1&destination=' + (ENR[String(idx)] && ENR[String(idx)].ad ? encodeURIComponent(ENR[String(idx)].ad) : v[2] + ',' + v[3])) + '" target="_blank" rel="noopener">&#129686; Directions</a>' +
       /* Tee rule: never scrape or store Google reviews - link out to the
          venue's own Google listing (fresh reviews, $0, Google-terms-safe) */
       '<a class="btn ghost" href="' + (ENR[String(idx)] && ENR[String(idx)].uri ? ENR[String(idx)].uri : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v[0] + ' ' + (SUBURBS[String(idx)] || v[1]))) + '" target="_blank" rel="noopener">&#11088; Google reviews</a>' +
@@ -866,7 +877,7 @@ $('saveEmail').addEventListener('click', function(){
 
 /* ---------- service worker ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js?build=60').catch(function(){});
+  navigator.serviceWorker.register('sw.js?build=61').catch(function(){});
 }
 
 /* flush reviews saved on this phone while offline (club database sync) */

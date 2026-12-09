@@ -1,5 +1,5 @@
 /* GFC Coeliac Guide - offline shell cache (staging demo) */
-var CACHE = 'gfc-shell-v60';
+var CACHE = 'gfc-shell-v61';
 var ASSETS = [
   './',
   './index.html',
