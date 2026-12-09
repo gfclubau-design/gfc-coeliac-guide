@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   venue_state TEXT NOT NULL,
   stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),
   checks TEXT NOT NULL DEFAULT '[]', -- JSON array of practice ticks
+  strict TEXT NOT NULL DEFAULT '',   -- 'coeliac' (diagnosed) | 'gf' (not coeliac) | '' (pre-strictness reviews)
   comment TEXT,
   author TEXT NOT NULL,              -- 'First L.' (first name + last initial, Tee rule 19 Nov)
   ip_hash TEXT,                      -- rate-limit only; hashed, never raw

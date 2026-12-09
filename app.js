@@ -481,6 +481,14 @@ if ($('shareBtn')) $('shareBtn').addEventListener('click', function(){
 
 /* ---------- venue page ---------- */
 var curVenue = null, curStars = 0, curChecks = {}, curMenuFile = '', curFoodFile = '';
+var curStrict = 'gf'; /* reviewer strictness: 'gf' (default, weaker claim) or 'coeliac' */
+function paintStrict(){
+  var row = document.getElementById('strictRow');
+  if (!row) return;
+  row.querySelectorAll('button').forEach(function(b){
+    b.classList.toggle('on', (b.getAttribute('data-strict') === 'coeliac') === (curStrict === 'coeliac'));
+  });
+}
 function openVenue(idx){
   curVenue = idx;
   var v = VENUES[idx], t = TIERS[v[5]];
@@ -543,6 +551,11 @@ function openVenue(idx){
     '<label class="phototile" id="tileFood">&#127860; Food snap<br><small>tap to attach</small><input type="file" accept="image/*" hidden id="fileFood"></label>' +
     '</div>' +
     '<input class="comment" id="revComment" maxlength="200" placeholder="One line - how did it feel to eat here? (optional)">' +
+    '<div class="strictsel"><small>A diagnosed coeliac can&#39;t have any gluten at all - a gluten-free eater can. Coeliac reviews are the strongest signal.</small>' +
+    '<div id="strictRow">' +
+    '<button type="button" data-strict="gf">Gluten free (not coeliac)</button>' +
+    '<button type="button" data-strict="coeliac">Coeliac (diagnosed)</button>' +
+    '</div></div>' +
     '<div class="revname">' +
     '<input id="revFirst" maxlength="20" placeholder="First name" autocomplete="given-name">' +
     '<input id="revLast" maxlength="1" placeholder="L" autocomplete="off" style="text-transform:uppercase">' +
@@ -575,9 +588,18 @@ function openVenue(idx){
   }
   /* photo placeholders - delegated so tile re-renders keep working */
   $('revSave') && ($('revSave').style.display = 'none');
-  /* remember the reviewer's name for next time (device-only, first name + last initial) */
+  /* remember the reviewer's name + strictness for next time (device-only) */
   var prevRev = load('gfc_reviewer_v1', null);
   if (prevRev && prevRev.first) { $('revFirst').value = prevRev.first; $('revLast').value = prevRev.last || ''; }
+  curStrict = prevRev && prevRev.strict === 'coeliac' ? 'coeliac' : 'gf';
+  paintStrict();
+  /* strictness toggle: one tap claims the stronger or weaker signal */
+  document.querySelectorAll('#strictRow button').forEach(function(b){
+    b.addEventListener('click', function(){
+      curStrict = b.getAttribute('data-strict') === 'coeliac' ? 'coeliac' : 'gf';
+      paintStrict();
+    });
+  });
   /* Tee rule (16 Nov): no external form - the in-app composer IS the review.
      One tap posts it: straight into the club database (D1), instantly.
      Offline it saves on the phone and flushes on next open (flushOutbox). */
@@ -591,16 +613,16 @@ function openVenue(idx){
     if (!first || !/^[A-Za-z][A-Za-z' -]*$/.test(first)) { alert('Pop in your first name (one name is all it shows).'); return; }
     if (!/^[A-Za-z]$/.test(last)) { alert('Add the first letter of your last name.'); return; }
     var author = first + ' ' + last + '.';
-    store('gfc_reviewer_v1', { first: first, last: last });
+    store('gfc_reviewer_v1', { first: first, last: last, strict: curStrict });
     var v = VENUES[idx];
     var date = new Date().toLocaleDateString('en-AU', { day:'numeric', month:'short', year:'numeric' });
     var all = getReviews();
     if (!all[idx]) all[idx] = [];
-    all[idx].push({ stars: curStars, checks: checks, comment: comment, menu: curMenuFile, food: curFoodFile, date: date, author: author });
+    all[idx].push({ stars: curStars, checks: checks, comment: comment, menu: curMenuFile, food: curFoodFile, date: date, author: author, strict: curStrict });
     store(LS_REV, all);
     /* outbox copy syncs to the club database (D1) - the review itself is never held back */
     var item = { venue: v[0], state: v[1], stars: curStars, checks: checks,
-               comment: comment, first: first, last: last, hasMenu: !!curMenuFile, hasFood: !!curFoodFile,
+               comment: comment, first: first, last: last, strict: curStrict, hasMenu: !!curMenuFile, hasFood: !!curFoodFile,
                date: date, status: 'pending' };
     var out = load(LS_OUT, []);
     out.push(item);
@@ -681,7 +703,8 @@ function fmtRevDate(iso){
 function syncReview(item, cb){
   fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ venue: item.venue, state: item.state, stars: item.stars,
-      checks: item.checks || [], comment: item.comment || '', first: item.first, last: item.last }) })
+      checks: item.checks || [], comment: item.comment || '', first: item.first, last: item.last,
+      strict: item.strict || '' }) })
     .then(function(r){ return r.json(); })
     .then(function(d){ cb && cb(!!d.ok, d.error); })
     .catch(function(){ cb && cb(false, 'offline'); });
@@ -704,11 +727,15 @@ function loadLiveRevs(idx){
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (!d.ok || !d.reviews.length) { box.innerHTML = ''; return; }
+      /* strictness signal (Tee rule 9 Dec): a diagnosed coeliac can't have any
+         gluten at all - flag those reviews so the stronger signal is visible */
+      var coeliacCount = d.reviews.filter(function(r){ return r.strict === 'coeliac'; }).length;
       var h = '<h3 class="sect" style="margin-top:14px">Member reviews <span class="seedtag">' + d.reviews.length + '</span></h3>';
+      if (coeliacCount) h += '<div class="coeliachdr">&#9989; ' + coeliacCount + (coeliacCount === 1 ? ' review from a diagnosed coeliac' : ' reviews from diagnosed coeliacs') + '</div>';
       d.reviews.forEach(function(r){
         h += '<div class="savedrev"><div style="display:flex;justify-content:space-between;align-items:center">' +
           '<span>' + '\u2B50'.repeat(r.stars) + '</span>' +
-          '<span style="color:#8A948B;font-size:11px">' + esc(r.author) + ' &middot; ' + esc(fmtRevDate(r.created_at)) + '</span></div>' +
+          '<span style="color:#8A948B;font-size:11px">' + (r.strict === 'coeliac' ? '<span class="strictbadge">Coeliac</span> ' : '') + esc(r.author) + ' &middot; ' + esc(fmtRevDate(r.created_at)) + '</span></div>' +
           (r.comment ? '<div>' + esc(r.comment) + '</div>' : '') +
           (r.checks && r.checks.length ? '<div class="chips">' + r.checks.map(function(c){ return '<span>&#9989; ' + esc(c) + '</span>'; }).join('') + '</div>' : '') +
           '<button class="revreport" data-id="' + r.id + '">Report</button></div>';
@@ -732,6 +759,7 @@ function renderRevs(idx){
     html += '<h3 class="sect" style="margin-top:14px">Your reviews</h3>';
     revs.forEach(function(r){
       html += '<div class="savedrev"><b>' + '\u2B50'.repeat(r.stars) + '</b>' +
+        (r.strict === 'coeliac' ? ' <span class="strictbadge">Coeliac</span>' : '') +
         (r.comment ? '<div>' + esc(r.comment) + '</div>' : '') +
         (r.checks && r.checks.length ? '<div class="chips">' + r.checks.map(function(c){ return '<span>&#9989; ' + esc(c) + '</span>'; }).join('') + '</div>' : '') +
         '<small>' + esc(r.date || '') + (r.menu ? ' &middot; menu snap attached' : '') + (r.food ? ' &middot; food snap attached' : '') + '</small></div>';
@@ -822,7 +850,7 @@ $('saveEmail').addEventListener('click', function(){
 
 /* ---------- service worker ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js?build=58').catch(function(){});
+  navigator.serviceWorker.register('sw.js?build=59').catch(function(){});
 }
 
 /* flush reviews saved on this phone while offline (club database sync) */

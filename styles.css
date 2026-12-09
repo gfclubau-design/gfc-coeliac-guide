@@ -214,6 +214,14 @@ input.comment{width:100%;border:1px solid var(--border);border-radius:12px;paddi
 .seedsec{margin-top:12px;background:#fff;border:1.5px solid var(--border);border-radius:16px;padding:12px}
 .seedsec h3{margin:0 0 8px;font-size:14px;color:var(--deep)}
 .seedtag{background:var(--mint);color:var(--green);border-radius:10px;font-size:11px;padding:2px 8px;vertical-align:2px}
+/* reviewer strictness (Tee rule 9 Dec): coeliac reviews carry more weight */
+.strictsel{margin:2px 0 10px}
+.strictsel small{display:block;font-size:10.5px;color:#8A948B;margin-bottom:5px}
+#strictRow{display:flex;gap:6px}
+#strictRow button{flex:1;border:1px solid var(--border);background:#fff;border-radius:12px;padding:9px 6px;font-size:12px;font-family:inherit;color:#4A554E;cursor:pointer}
+#strictRow button.on{background:var(--mint);border-color:var(--green);color:#1E5B33;font-weight:600}
+.strictbadge{background:var(--mint);color:#1E5B33;border-radius:8px;font-size:10px;padding:2px 7px;font-weight:600;vertical-align:1px}
+.coeliachdr{background:#EAF4EA;color:#2E5B3F;border-radius:10px;padding:7px 11px;font-size:11.5px;margin:8px 0 4px}
 .seedq{border-left:3px solid var(--green);padding:6px 10px;margin-bottom:8px;background:#FBF6EF;border-radius:0 10px 10px 0}
 .seedq.warn{border-left-color:#C8452F;background:#FDF0EC}
 .seedq .sq{font-size:12.5px;color:#2E3A30;line-height:1.45}

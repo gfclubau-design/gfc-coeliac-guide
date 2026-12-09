@@ -210,6 +210,10 @@ async function route(req, env, path) {
     if (comment && hasPhoneDigits(comment)) return bad(NO_CONTACT_MSG);
     const checks = Array.isArray(b.checks)
       ? b.checks.filter(c => typeof c === 'string').map(c => clean(c, 60)).slice(0, 8) : [];
+    // Reviewer strictness (Tee rule 9 Dec): a diagnosed coeliac can't have any
+    // gluten at all, a gluten-free eater can - so a 'coeliac' review is the
+    // stronger signal. Only these two values ever store; anything else = ''.
+    const strict = b.strict === 'coeliac' ? 'coeliac' : (b.strict === 'gf' ? 'gf' : '');
     const venueName = clean(b.venue, 120);
     const venueState = clean(b.state, 3).toUpperCase();
     if (!venueName || !venueState) return bad('Missing venue.');
@@ -222,10 +226,10 @@ async function route(req, env, path) {
       .bind(ipHash).first();
     if (recent.n >= 5) return bad('Easy tiger - 5 reviews an hour max. Try again a bit later.', 429);
     const r = await env.DB.prepare(
-      `INSERT INTO reviews (venue_key, venue_name, venue_state, stars, checks, comment, author, ip_hash)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING id`)
+      `INSERT INTO reviews (venue_key, venue_name, venue_state, stars, checks, strict, comment, author, ip_hash)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id`)
       .bind(normKey(venueName, venueState), venueName, venueState, stars,
-        JSON.stringify(checks), comment, author, ipHash).first();
+        JSON.stringify(checks), strict, comment, author, ipHash).first();
     return json({ ok: true, id: r.id, author });
   }
 
@@ -233,7 +237,7 @@ async function route(req, env, path) {
     const venueKey = normKey(url.searchParams.get('venue') || '', url.searchParams.get('state') || '');
     if (!venueKey.split('|')[0]) return bad('Missing venue.');
     const { results } = await env.DB.prepare(
-      `SELECT id, venue_name, venue_state, stars, checks, comment, author, created_at
+      `SELECT id, venue_name, venue_state, stars, checks, strict, comment, author, created_at
        FROM reviews WHERE venue_key = ?1 AND hidden = 0 ORDER BY created_at DESC LIMIT 100`)
       .bind(venueKey).all();
     const rows = results.map(r => {
