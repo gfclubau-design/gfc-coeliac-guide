@@ -504,9 +504,13 @@ function openVenue(idx){
     '<div class="tiersub">' + t.sub + '</div></div>' +
     /* Tee rule (16 Nov): closure status visible before the Directions tap */
     (v[4] && v[4].indexOf('[Google:') !== -1 ? '<div class="closedchip">&#9888;&#65039; Temporarily closed (Google) - check before you drive</div>' : '') +
-    /* Places sweep data (phone / hours / rating / verified stamp) */
+    /* Places sweep data (address / phone / hours / rating / verified stamp) */
     (function(){ var E = ENR[String(idx)]; if (!E) return '';
       var h = '<div class="infobox">';
+      /* Tee rule (9 Dec): the actual street address on the page - tap to copy.
+         Coordinates-only Directions dropped a bare pin with no address. */
+      if (E.ad) h += '<div class="inforow" id="addrrow" title="Tap to copy">&#128205; <span class="addrtext">' + esc(E.ad) + '</span> <small>&mdash; tap to copy</small></div>';
+      else if (E.sub) h += '<div class="inforow">&#128205; <span class="addrtext">' + esc(E.sub + ' ' + v[1] + (E.pc ? ' ' + E.pc : '')) + '</span></div>';
       if (E.rt) h += '<div class="inforow">&#11088; <b>' + E.rt + '</b> <small>(' + E.rc + ' Google reviews)</small></div>';
       if (E.ph) h += '<div class="inforow">&#128222; <a href="tel:' + E.ph.replace(/[^+\d]/g, '') + '">' + esc(E.ph) + '</a> <small>&mdash; ring ahead, ask about GF practice</small></div>';
       if (E.hr) h += '<div class="inforow">&#128340; <small>' + esc(E.hr) + '</small></div>';
@@ -528,7 +532,9 @@ function openVenue(idx){
       return '<div class="dietnote"><b>' + d + '</b> &mdash; &quot;' + esc(f.q) + '&quot; <small>(' + src + ')</small></div>';
     })() +
     '<div class="actrow">' +
-      '<a class="btn dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=' + v[2] + ',' + v[3] + '" target="_blank" rel="noopener">&#129686; Directions</a>' +
+    /* Tee rule (9 Dec): Directions destination = the street address when the
+       sweep has one (labelled destination in Google Maps), coords as fallback */
+      '<a class="btn dirbtn" href="https://www.google.com/maps/dir/?api=1&destination=' + (ENR[String(idx)] && ENR[String(idx)].ad ? encodeURIComponent(ENR[String(idx)].ad) : v[2] + ',' + v[3]) + '" target="_blank" rel="noopener">&#129686; Directions</a>' +
       /* Tee rule: never scrape or store Google reviews - link out to the
          venue's own Google listing (fresh reviews, $0, Google-terms-safe) */
       '<a class="btn ghost" href="' + (ENR[String(idx)] && ENR[String(idx)].uri ? ENR[String(idx)].uri : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v[0] + ' ' + (SUBURBS[String(idx)] || v[1]))) + '" target="_blank" rel="noopener">&#11088; Google reviews</a>' +
@@ -573,6 +579,16 @@ function openVenue(idx){
   document.body.style.overflow = 'hidden';
   $('vBack').addEventListener('click', closeVenue);
   $('vHeart').addEventListener('click', function(){ toggleSaved(idx); });
+  /* Tee rule (9 Dec): tap the address line to copy it - handy for pasting into
+     a GPS app or sharing the address with the driver */
+  var ar = $('addrrow');
+  if (ar) ar.addEventListener('click', function(){
+    var txt = ar.querySelector('.addrtext').textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt);
+    var old = ar.querySelector('small').textContent;
+    ar.querySelector('small').textContent = ' - copied!';
+    setTimeout(function(){ ar.querySelector('small').textContent = old; }, 1600);
+  });
   /* stars */
   var sr = $('starRow');
   for (var s = 1; s <= 5; s++) {
@@ -850,7 +866,7 @@ $('saveEmail').addEventListener('click', function(){
 
 /* ---------- service worker ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js?build=59').catch(function(){});
+  navigator.serviceWorker.register('sw.js?build=60').catch(function(){});
 }
 
 /* flush reviews saved on this phone while offline (club database sync) */

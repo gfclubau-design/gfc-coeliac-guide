@@ -100,6 +100,10 @@ select#stateSel{border:1.5px solid var(--border);background:#fff;border-radius:9
 .infobox{background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:10px 0}
 .inforow{font-size:13px;margin:5px 0;color:var(--deep)}
 .inforow a{color:var(--green);font-weight:700}
+/* address row (Tee 9 Dec): tappable - copies the street address */
+#addrrow{cursor:pointer}
+#addrrow:active{background:var(--mint)}
+#addrrow small{color:#8A948B}
 .verstamp{color:var(--muted);font-size:11px;margin-top:6px}
 .lstars{color:#B8860B;font-size:10px;font-weight:700;margin-left:4px}
 .pendchip{display:inline-block;background:#FFF3CD;color:#8A6D1C;font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:4px}
