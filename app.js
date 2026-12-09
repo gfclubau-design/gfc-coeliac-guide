@@ -574,7 +574,7 @@ function openVenue(idx){
     '<button type="button" data-strict="coeliac">Coeliac (diagnosed)</button>' +
     '</div></div>' +
     '<div class="revname">' +
-    '<input id="revFirst" maxlength="20" placeholder="First name" autocomplete="given-name">' +
+    '<input id="revFirst" maxlength="20" placeholder="First name (or First + initial)" autocomplete="given-name">' +
     '<input id="revLast" maxlength="1" placeholder="L" autocomplete="off" style="text-transform:uppercase">' +
     '</div>' +
     '<small style="display:block;font-size:10.5px;color:#8A948B;margin:-4px 0 10px">Shows as <b>First L.</b> - no sign up, no email.</small>' +
@@ -636,6 +636,17 @@ function openVenue(idx){
     document.querySelectorAll('#page-venue .checks input:checked').forEach(function(c){ checks.push(c.dataset.c); });
     var comment = $('revComment').value.trim();
     var first = ($('revFirst').value || '').trim();
+    /* Tee 9 Dec: typed "Tee T" and copped the last-name alert - the two-box layout
+       wasn't obvious. If the first-name box ends with a single letter (or letter+'),
+       lift it into the last-initial box on the spot. */
+    var words = first.split(/\s+/);
+    if (words.length > 1) {
+      var tail = words[words.length - 1];
+      if (/^[A-Za-z]['.]?$/.test(tail) && !$('revLast').value.trim()) {
+        first = words.slice(0, -1).join(' ');
+        $('revLast').value = tail.charAt(0).toUpperCase();
+      }
+    }
     var last = ($('revLast').value || '').trim().charAt(0).toUpperCase();
     if (!first || !/^[A-Za-z][A-Za-z' -]*$/.test(first)) { alert('Pop in your first name (one name is all it shows).'); return; }
     if (!/^[A-Za-z]$/.test(last)) { alert('Add the first letter of your last name.'); return; }
@@ -877,7 +888,7 @@ $('saveEmail').addEventListener('click', function(){
 
 /* ---------- service worker ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js?build=62').catch(function(){});
+  navigator.serviceWorker.register('sw.js?build=63').catch(function(){});
 }
 
 /* flush reviews saved on this phone while offline (club database sync) */
